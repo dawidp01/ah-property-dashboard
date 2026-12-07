@@ -1,0 +1,45 @@
+name: Daily Smallholding Scout
+
+on:
+  schedule:
+    # 05:00 UTC = 07:00 SAST (UTC+2)
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  scout:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Install Playwright Chromium
+        run: python -m playwright install chromium --with-deps
+
+      - name: Run smallholding scout pipeline
+        run: python main.py
+
+      - name: Commit and push updated database and dashboard
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/properties.db docs/index.html
+          if git diff --staged --quiet; then
+            echo "No database or dashboard changes to commit."
+          else
+            git commit -m "chore: daily property scout update ($(date -u +'%Y-%m-%d %H:%M UTC'))"
+            git push origin main
+          fi
